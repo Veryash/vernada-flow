@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; base-uri 'none'; form-action 'none'">
+  <title>VERNADA Flow</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="suggestions.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <aside class="sidebar" inert>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">V</span><strong>VERNADA <span>Flow</span></strong></div>
+    <nav aria-label="Разделы" id="navigation">
+      <button type="button" class="nav-button" data-view="inbox" aria-current="page"><span aria-hidden="true">▤</span> Входящие</button>
+      <button type="button" class="nav-button" data-view="day"><span aria-hidden="true">◷</span> План дня</button>
+      <button type="button" class="nav-button" data-view="week"><span aria-hidden="true">▦</span> План недели</button>
+      <button type="button" class="nav-button" data-view="catalog"><span aria-hidden="true">◇</span> Справочники</button>
+    </nav>
+    <div class="sidebar-footer">
+      <button type="button" class="nav-button" id="load-demo"><span aria-hidden="true">✦</span> Демо-данные</button>
+      <button type="button" class="nav-button" id="open-backup"><span aria-hidden="true">⇩</span> Резервная копия</button>
+      <p class="storage"><span aria-hidden="true">●</span> <span id="storage">Локальный планировщик</span></p>
+    </div>
+  </aside>
+  <main>
+    <p id="startup-warning" class="notice" role="alert">Приложение не загрузилось. Проверьте, что <code>index.html</code>, <code>app.js</code> и <code>styles.css</code> лежат в одной папке, затем откройте страницу снова.</p>
+    <div id="workspace" hidden>
+    <header class="page-header">
+      <div><p class="page-date" id="page-date"></p><h1 id="page-title">Входящие</h1></div>
+      <button type="button" class="primary" id="add-task"><span aria-hidden="true">＋</span> Новая задача</button>
+    </header>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <p id="storage-warning" class="notice" role="alert" hidden></p>
+    <div id="planning-toolbar" class="planning-toolbar" hidden>
+      <div class="date-controls">
+        <button id="previous-period" type="button" aria-label="Предыдущий период">‹</button>
+        <label><span class="sr-only">Дата плана</span><input type="date" id="plan-date" min="0001-01-01" max="9999-12-31" required></label>
+        <button id="next-period" type="button" aria-label="Следующий период">›</button>
+        <button id="today" type="button">Сегодня</button>
+      </div>
+      <div id="day-controls" class="date-controls">
+        <button id="edit-hours" type="button">Доступное время</button>
+        <button id="add-meeting" type="button">＋ Встреча</button>
+      </div>
+    </div>
+    <section id="inbox" aria-label="Список задач">
+      <div class="panel inbox-panel">
+        <div class="section-header"><h2>Все задачи</h2><span id="task-count" class="muted"></span></div>
+        <form class="filters" id="filters" aria-label="Фильтры задач">
+          <label>Направление <select name="direction"></select></label>
+          <label>Клиент, проект или категория <select name="entity"></select></label>
+          <label>Тип <select name="kind"></select></label>
+          <label>Статус <select name="status"><option value="">Все</option><option value="active">Активные</option><option value="done">Выполненные</option></select></label>
+        </form>
+        <div id="task-list"></div>
+      </div>
+    </section>
+    <section id="day" aria-label="План дня" hidden>
+      <div id="day-metrics" class="metrics"></div>
+      <div id="day-projects" class="project-summary"></div>
+      <div class="day-grid">
+        <section class="panel"><div class="section-header"><h2>Расписание</h2><span id="day-window" class="muted"></span></div><div id="timeline"></div></section>
+        <section class="panel"><h2>Задачи дня</h2><div id="day-tasks"></div></section>
+      </div>
+    </section>
+    <section id="week" aria-label="План недели" hidden>
+      <div id="week-metrics" class="metrics"></div>
+      <section class="panel week-review" aria-labelledby="week-review-title">
+        <div class="section-header review-heading">
+          <div><h2 id="week-review-title">План и результат недели</h2><p id="week-review-note" class="muted"></p></div>
+          <button type="button" class="small" id="freeze-week">Сохранить исходный план</button>
+        </div>
+        <div id="week-breakdown" class="week-breakdown"></div>
+        <div id="week-overload" class="week-overload"></div>
+        <div class="load-advice"><h3>Совет по нагрузке</h3><p id="week-advice"></p></div>
+      </section>
+      <div id="week-projects" class="project-summary"></div>
+      <section id="week-suggestions" class="panel suggestions-panel" aria-labelledby="suggestions-title">
+        <div class="section-header"><h2 id="suggestions-title">Предложения на неделю</h2></div>
+        <label class="inline-check"><input id="weekend-daytime" type="checkbox" checked> Предлагать и дневные окна в выходные</label>
+        <div id="suggestions-list"></div>
+      </section>
+      <div id="week-days" class="week-days"></div>
+    </section>
+    <section id="catalog" aria-label="Справочники" hidden><div id="catalog-groups" class="catalog-grid"></div></section>
+    </div>
+  </main>
+  <dialog id="task-dialog" aria-labelledby="task-dialog-title">
+    <form id="task-form" novalidate>
+      <div class="section-header"><h2 id="task-dialog-title">Новая задача</h2><button class="close" type="button" data-close="task-dialog" aria-label="Закрыть">×</button></div>
+      <label>Название <input id="task-title" name="title" required aria-describedby="title-error" autofocus></label>
+      <p class="field-error" id="title-error" role="alert" hidden></p>
+      <label>Описание <textarea name="description" rows="2"></textarea></label>
+      <div class="form-grid">
+        <label>Направление <select name="direction"></select></label>
+        <label id="entity-label"><span id="entity-caption">Клиент</span><select name="entity"></select></label>
+        <label id="subentity-label"><span id="subentity-caption">Проект клиента</span><select name="subentity"></select></label>
+        <label id="kind-label">Тип рабочей задачи <select name="kind"></select></label>
+      </div>
+      <div class="form-grid">
+        <label>Приоритет <select name="priority"><option value="0">Срочно</option><option value="1">Важно</option><option value="2" selected>Обычный</option></select></label>
+        <label>Длительность, мин <input name="duration" type="number" min="1" max="1440" step="1" value="60" required></label>
+        <label>Срок <input name="due" type="date" min="0001-01-01" max="9999-12-31"></label>
+        <label>Дата в плане <input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
+        <label>Точное начало <input name="startAt" type="time"></label>
+        <label>Повторение <select name="repeat"><option value="">Не повторять</option><option value="daily">Ежедневно</option><option value="weekly">Еженедельно</option><option value="monthly">Ежемесячно</option></select></label>
+        <label>Интервал <select name="zone" aria-describedby="zone-help"><option value="work">Рабочие часы</option><option value="outside">Вне работы — любое окно</option><option value="morning">Утро до работы</option><option value="evening">Вечер после работы</option></select></label>
+      </div>
+      <p class="muted dialog-date" id="zone-help">Личное и «Живой лес» за пределами рабочего окна не увеличивают перегрузку.</p>
+      <p class="field-error" id="task-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" data-close="task-dialog">Отмена</button><button type="submit" class="primary">Сохранить</button></div>
+    </form>
+  </dialog>
+  <dialog id="backup-dialog" aria-labelledby="backup-title">
+    <div class="section-header"><h2 id="backup-title">Резервная копия</h2><button class="close" type="button" data-close="backup-dialog" aria-label="Закрыть">×</button></div>
+    <p>Сохраните копию задач, справочников и планов в файл. Восстановление заменит текущие данные выбранной копией.</p>
+    <button id="backup-download" type="button">Скачать JSON</button>
+    <form id="backup-form">
+      <label>Файл резервной копии <input id="backup-file" type="file" accept=".json,application/json" required></label>
+      <p class="field-error" id="backup-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" data-close="backup-dialog">Отмена</button><button type="submit" class="primary">Заменить данные из копии</button></div>
+    </form>
+  </dialog>
+  <dialog id="hours-dialog" aria-labelledby="hours-title">
+    <form id="hours-form">
+      <div class="section-header"><h2 id="hours-title">Доступное время</h2><button class="close" type="button" data-close="hours-dialog" aria-label="Закрыть">×</button></div>
+      <p class="muted dialog-date"></p>
+      <div class="form-grid"><label>Начало работы <input name="start" type="time" required></label><label>Конец работы <input name="end" type="time" required></label></div>
+      <p class="muted dialog-date">Время вне работы остаётся доступным с 08:00 до 21:00, за вычетом рабочего интервала.</p>
+      <label class="inline-check"><input name="unavailable" type="checkbox"> Нет доступного времени</label>
+      <p class="field-error" id="hours-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" data-close="hours-dialog">Отмена</button><button type="submit" class="primary">Применить к плану</button></div>
+    </form>
+  </dialog>
+  <dialog id="meeting-dialog" aria-labelledby="meeting-title">
+    <form id="meeting-form">
+      <div class="section-header"><h2 id="meeting-title">Фиксированная встреча</h2><button class="close" type="button" data-close="meeting-dialog" aria-label="Закрыть">×</button></div>
+      <p class="muted dialog-date"></p>
+      <label>Название <input name="name" required maxlength="200" autofocus></label>
+      <div class="form-grid"><label>Начало <input name="start" type="time" required></label><label>Конец <input name="end" type="time" required></label></div>
+      <p class="field-error" id="meeting-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" id="remove-meeting" hidden>Убрать из плана</button><button type="button" data-close="meeting-dialog">Отмена</button><button type="submit" class="primary">Применить к плану</button></div>
+    </form>
+  </dialog>
+  <dialog id="move-dialog" aria-labelledby="move-title">
+    <form id="move-form">
+      <div class="section-header"><h2 id="move-title">Перенести задачу</h2><button class="close" type="button" data-close="move-dialog" aria-label="Закрыть">×</button></div>
+      <p id="move-name" class="muted dialog-date"></p>
+      <label>Новая дата <input name="date" type="date" min="0001-01-01" max="9999-12-31" required autofocus></label>
+      <p class="field-error" id="move-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" data-close="move-dialog">Отмена</button><button type="submit" class="primary">Подтвердить перенос</button></div>
+    </form>
+  </dialog>
+  <dialog id="entity-dialog" aria-labelledby="entity-dialog-title">
+    <form id="entity-form" novalidate>
+      <div class="section-header"><h2 id="entity-dialog-title">Запись справочника</h2><button class="close" type="button" data-close="entity-dialog" aria-label="Закрыть">×</button></div>
+      <label>Название <input name="name" required autofocus aria-describedby="entity-error"></label>
+      <p class="field-error" id="entity-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" data-close="entity-dialog">Отмена</button><button type="submit" class="primary">Сохранить</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
